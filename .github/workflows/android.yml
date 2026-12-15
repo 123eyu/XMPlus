@@ -104,7 +104,7 @@ jobs:
               raise SystemExit('pubspec.yaml must contain a stable version: X.Y.Z+N')
           version = match[1]
           ref = os.environ['RELEASE_REF']
-          if ref.startswith('refs/tags/') and ref != f'refs/tags/v{version}':
+          if ref.startswith('refs/tags/') and not re.fullmatch(rf'refs/tags/v{version}(-\S+)?', ref):
               raise SystemExit(f'Tag must equal v{version} from pubspec.yaml')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={version}\n')
@@ -301,7 +301,7 @@ jobs:
           (cd release && sha256sum ./*.apk ./*.zip ./*.exe > SHA256SUMS)
           python3 tool/release_notes.py "$RELEASE_TAG" --output release/RELEASE-NOTES.md
           release_flags=()
-          if [[ "$RELEASE_TAG" == "v1.1.8" ]]; then
+          if [[ "$RELEASE_TAG" == *"-"* ]]; then
             release_flags+=(--prerelease --latest=false)
           fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then

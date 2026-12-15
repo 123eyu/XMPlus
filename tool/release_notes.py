@@ -6,10 +6,11 @@ import re
 
 
 def release_notes(changelog, tag):
-    if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
-        raise ValueError(f'Expected a stable release tag, got: {tag}')
+    version = tag.removeprefix('v').partition('-')[0]
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        raise ValueError(f'Expected a release tag like vX.Y.Z or vX.Y.Z-rc.1, got: {tag}')
     sections = list(re.finditer(r'^##[ \t]+([^\r\n]+?)[ \t]*\r?$', changelog, re.M))
-    matches = [index for index, section in enumerate(sections) if section[1] == tag[1:]]
+    matches = [index for index, section in enumerate(sections) if section[1] == version]
     if len(matches) != 1:
         raise ValueError(f'Expected exactly one CHANGELOG section for {tag}')
     index = matches[0]
