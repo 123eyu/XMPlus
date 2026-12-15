@@ -42,6 +42,8 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+      - name: Check build version
+        run: python3 tool/release_version.py
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
       - name: Check method trace coverage
@@ -91,26 +93,9 @@ jobs:
               exit 1
             fi
           done
-      - name: Check version and tag
+      - name: Set build version from tag
         id: version
-        env:
-          RELEASE_REF: ${{ github.ref }}
-        run: |
-          python3 - <<'PY'
-          import os, re
-          from pathlib import Path
-          match = re.search(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$', Path('pubspec.yaml').read_text(), re.M)
-          if not match:
-              raise SystemExit('pubspec.yaml must contain a stable version: X.Y.Z+N')
-          version = match[1]
-          ref = os.environ['RELEASE_REF']
-          if ref.startswith('refs/tags/') and not re.fullmatch(rf'refs/tags/v{version}(-\S+)?', ref):
-              raise SystemExit(f'Tag must equal v{version} from pubspec.yaml')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'version={version}\n')
-              output.write(f'release=xmplus@{version}+{match[2]}\n')
-              output.write(f'dist={match[2]}\n')
-          PY
+        run: python3 tool/release_version.py
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
       - name: Restore source-built native media executables
@@ -215,6 +200,9 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+      - name: Set build version from tag
+        shell: pwsh
+        run: python tool/release_version.py
       - name: Require release configuration
         shell: pwsh
         run: |
