@@ -892,6 +892,13 @@ const _GripHorizontal = <List<double>>[
   <double>[6, 5, 15, 1, 1],
 ];
 
+// Lucide: menu.
+const _Menu = <List<double>>[
+  <double>[0, 4, 6, 1, 20, 6],
+  <double>[0, 4, 12, 1, 20, 12],
+  <double>[0, 4, 20, 1, 20, 20],
+];
+
 // Lucide: headphones.
 const _Headphones = <List<double>>[
   <double>[
@@ -2930,6 +2937,7 @@ final appIconPaths = <IconData, List<List<double>>>{
   Icons.add: _Plus,
   Icons.add_rounded: _Plus,
   Icons.album_outlined: _Disc3,
+  Icons.arrow_back: _ArrowLeft,
   Icons.arrow_back_ios_new_rounded: _ChevronLeft,
   Icons.arrow_back_rounded: _ArrowLeft,
   Icons.arrow_drop_down: _ChevronDown,
@@ -2990,6 +2998,7 @@ final appIconPaths = <IconData, List<List<double>>>{
   Icons.keyboard_arrow_down_rounded: _ChevronDown,
   Icons.library_music_outlined: _Library,
   Icons.link_off: _LinkHorizontalOff,
+  Icons.menu: _Menu,
   Icons.minimize_rounded: _Minus,
   Icons.more_horiz: _Ellipsis,
   Icons.more_horiz_rounded: _Ellipsis,
