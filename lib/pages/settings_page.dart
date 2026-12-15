@@ -15,6 +15,7 @@ import '../common/widgets/app_header.dart';
 import '../common/widgets/app_icon.dart';
 import '../services/app_runtime.dart';
 import '../services/app_log.dart';
+import '../services/error_reporting.dart';
 import '../storage/app_storage.dart';
 import '../services/update_service.dart';
 import 'account_page.dart';
@@ -749,7 +750,7 @@ class _AboutSettings extends StatelessWidget {
                     leading: const AppIcon(Icons.cloud_download_outlined),
                     title: const Text('更新源'),
                     subtitle: updates.source == UpdateSource.automatic
-                        ? const Text('优先 GitHub，连接超时切换莘应用')
+                        ? const Text('优先从官网检查更新，失败后尝试 GitHub')
                         : null,
                     trailing: DropdownButton<UpdateSource>(
                       value: updates.source,
@@ -778,26 +779,28 @@ class _AboutSettings extends StatelessWidget {
                             },
                     ),
                   ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const AppIcon(Icons.system_update_outlined),
-                    title: Text(updates.checking ? '正在检查更新…' : '检查更新'),
-                    subtitle: Text(updates.message ?? '手动检查不受忽略版本限制'),
-                    trailing: updates.checking
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const AppIcon(Icons.chevron_right),
-                    onTap: updates.checking
-                        ? null
-                        : () {
-                            AppLog.instance.trace(
-                              "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#2",
-                            );
-                            updates.check(context, manual: true);
-                          },
+                  LocalOnlyInteraction(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const AppIcon(Icons.system_update_outlined),
+                      title: Text(updates.checking ? '正在检查更新…' : '检查更新'),
+                      subtitle: Text(updates.message ?? '手动检查不受忽略版本限制'),
+                      trailing: updates.checking
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const AppIcon(Icons.chevron_right),
+                      onTap: updates.checking
+                          ? null
+                          : () {
+                              AppLog.instance.trace(
+                                "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#2",
+                              );
+                              updates.check(context, manual: true);
+                            },
+                    ),
                   ),
                   if (updates.ignoredVersion != null)
                     Column(

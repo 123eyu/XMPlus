@@ -19,6 +19,8 @@ def release_notes(changelog, tag):
     notes = changelog[start:end].strip()
     if not notes.partition('\n')[2].strip():
         raise ValueError(f'Empty CHANGELOG section for {tag}')
+    if '-' in tag:
+        notes = '> **预发布版可能不稳定，普通用户请使用正式版。**\n\n' + notes
     return notes + '\n'
 
 

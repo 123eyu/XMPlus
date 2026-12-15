@@ -33,6 +33,7 @@ class ShellPage extends StatefulWidget {
   const ShellPage({
     required this.appearance,
     required this.runtime,
+    required this.updates,
     required this.navigationIndex,
     this.externalBottomNavigation = false,
     this.onMiniPlayer,
@@ -42,6 +43,7 @@ class ShellPage extends StatefulWidget {
 
   final AppAppearance appearance;
   final AppRuntime runtime;
+  final UpdateService updates;
   final ValueNotifier<int> navigationIndex;
   final bool externalBottomNavigation;
   final VoidCallback? onMiniPlayer;
@@ -63,7 +65,6 @@ class _ShellPageState extends State<ShellPage> {
   }
 
   bool _preparingDownload = false;
-  late final UpdateService _updates;
 
   @override
   void initState() {
@@ -73,21 +74,12 @@ class _ShellPageState extends State<ShellPage> {
 
     super.initState();
     widget.navigationIndex.addListener(_navigationChanged);
-    _updates = UpdateService(widget.runtime.storage);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppLog.instance.trace(
-        "lib/pages/shell_page.dart::_ShellPageState.initState.closure#1",
-      );
-
-      if (mounted) unawaited(_updates.check(context));
-    });
   }
 
   @override
   void dispose() {
     AppLog.instance.trace("lib/pages/shell_page.dart::_ShellPageState.dispose");
 
-    _updates.dispose();
     widget.navigationIndex.removeListener(_navigationChanged);
     super.dispose();
   }
@@ -371,7 +363,7 @@ class _ShellPageState extends State<ShellPage> {
                             SettingsPage(
                               appearance: widget.appearance,
                               runtime: widget.runtime,
-                              updates: _updates,
+                              updates: widget.updates,
                             ),
                           ],
                         ),

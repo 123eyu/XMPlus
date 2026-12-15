@@ -490,6 +490,7 @@ class AudioCache {
                   'login_required',
                   'login_expired',
                   'permission_denied',
+                  'paid_content',
                   'insufficient_quota',
                   'preview_only',
                   'media_unauthorized',

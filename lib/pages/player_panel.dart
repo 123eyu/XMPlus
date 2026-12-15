@@ -1323,7 +1323,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
     );
     return menuItem || retry == null
         ? control
-        : Row(mainAxisSize: MainAxisSize.min, children: [control, retry]);
+        : Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [control, retry],
+          );
   }
 
   Future<void> _refreshFavorite() {
@@ -1579,7 +1582,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
     );
     return menuItem || retry == null
         ? control
-        : Row(mainAxisSize: MainAxisSize.min, children: [control, retry]);
+        : Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [control, retry],
+          );
   }
 
   Future<void> _act(Future<void> Function() command) {
@@ -2604,7 +2610,8 @@ class _PlayerPanelState extends State<PlayerPanel> {
               menuItem: menuItem,
               onPressed: _queue,
               icon: const AppIcon(Icons.queue_music_rounded, size: 20),
-              label: '播放列表',
+              label: menuItem ? '播放列表' : '列表',
+              tooltip: '播放列表',
             ),
           };
         }
@@ -2658,28 +2665,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
             );
           },
         );
-        final quickControls = Padding(
-          key: const ValueKey('playerQuickActions'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 4,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final action in shortcuts) actionControl(action),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 4),
-              moreControls,
-            ],
-          ),
-        );
+        final quickControls = [
+          for (final action in shortcuts) actionControl(action),
+          moreControls,
+        ];
         final progress = Column(
           children: [
             seekSlider(),
@@ -2933,11 +2922,40 @@ class _PlayerPanelState extends State<PlayerPanel> {
                     AppLog.instance.trace(
                       'lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#10',
                     );
+                    final width = constraints.maxWidth / _paneCount;
+                    const padding = EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    );
+                    const spacing = 4.0;
+                    final available =
+                        width -
+                        padding.horizontal -
+                        spacing * (quickControls.length - 1);
+                    final buttonConstraints = BoxConstraints(
+                      maxWidth: math.max(48, available / quickControls.length),
+                    );
                     return Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: SizedBox(
-                        width: constraints.maxWidth / _paneCount,
-                        child: quickControls,
+                        width: width,
+                        child: Padding(
+                          key: const ValueKey('playerQuickActions'),
+                          padding: padding,
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: spacing,
+                            runSpacing: spacing,
+                            children: [
+                              for (final control in quickControls)
+                                ConstrainedBox(
+                                  constraints: buttonConstraints,
+                                  child: control,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },

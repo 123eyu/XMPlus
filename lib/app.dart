@@ -14,6 +14,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'common/theme.dart';
+import 'common/widgets/announcement_dialog.dart';
 import 'common/widgets/scroll_behavior.dart';
 import 'common/widgets/app_shutdown_overlay.dart';
 import 'common/widgets/log_upload_prompt_host.dart';
@@ -22,10 +23,12 @@ import 'pages/download_page.dart';
 import 'pages/player_panel.dart';
 import 'pages/mini_player_page.dart';
 import 'pages/window_close_preferences.dart';
+import 'services/announcement_service.dart';
 import 'services/app_runtime.dart';
 import 'services/app_log.dart';
 import 'services/desktop_playback_window.dart';
 import 'services/desktop_tray.dart';
+import 'services/update_service.dart';
 import 'storage/app_storage.dart';
 
 class MyApp extends StatefulWidget {
@@ -48,7 +51,16 @@ class _MyAppState extends State<MyApp> with WindowListener {
   final _shellIndex = ValueNotifier<int>(0);
   final _playerRoutes = _PlayerRouteObserver();
   final _promptRoutes = LogUploadPromptObserver();
-  final _sentryRoutes = SentryNavigatorObserver();
+  static const _announcementRoute = '/dialog/announcement';
+  final _sentryRoutes = SentryNavigatorObserver(
+    ignoreRoutes: const [_announcementRoute, UpdateService.dialogRoute],
+  );
+  late final _updates = UpdateService(widget.runtime.storage);
+  late final _announcements = AnnouncementService(widget.runtime.storage);
+  late final AppLifecycleListener _lifecycle;
+  List<Announcement> _pending = const [];
+  int _next = 0;
+  bool _fetching = false, _reading = false, _startupCheck = true;
   final _windowActions = Lock();
   final _playbackWindow = DesktopPlaybackWindow();
   late final _tray = DesktopTray(
@@ -108,6 +120,86 @@ class _MyAppState extends State<MyApp> with WindowListener {
       widget.runtime.addListener(_updateTray);
       _updateTray();
     }
+    _promptRoutes.addListener(_showNext);
+    _updates.addListener(_showNext);
+    _lifecycle = AppLifecycleListener(onShow: _onOpen, onResume: _showNext);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppLog.instance.trace('lib/app.dart::_MyAppState.initState.closure#3');
+      if (mounted) unawaited(_onOpen());
+    });
+  }
+
+  Future<void> _onOpen() async {
+    AppLog.instance.trace('lib/app.dart::_MyAppState._onOpen');
+    // Returning from a link in an announcement resumes the current queue.
+    if (_fetching || _reading || widget.runtime.closing) return;
+    _fetching = true;
+    _pending = await _announcements.fetch(_updates.installedVersion());
+    _next = 0;
+    _fetching = false;
+    if (mounted) unawaited(_showNext());
+  }
+
+  bool _canShowPrompt() {
+    AppLog.instance.trace('lib/app.dart::_MyAppState._canShowPrompt');
+    return !_promptRoutes.hasPopup &&
+        !widget.runtime.closing &&
+        !widget.runtime.restoringBackup &&
+        !widget.runtime.restoreNeedsReload &&
+        _closeWork == null &&
+        !_exitPending &&
+        _closeDialog == null;
+  }
+
+  Future<void> _showNext() async {
+    AppLog.instance.trace('lib/app.dart::_MyAppState._showNext');
+    if (_fetching ||
+        _reading ||
+        _updates.checking ||
+        (!_startupCheck && _pending.isEmpty) ||
+        _miniRoute != null ||
+        !_canShowPrompt() ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
+    final navigator = _navigator.currentState;
+    if (navigator == null) return;
+    if (_pending.isEmpty) {
+      _startupCheck = false;
+      await _updates.check(navigator.context);
+      return;
+    }
+    final item = _pending[_next];
+    final index = _next + 1;
+    final total = _pending.length;
+    _reading = true;
+    final confirmed = await navigator.push(
+      DialogRoute<bool>(
+        context: navigator.context,
+        settings: const RouteSettings(name: _announcementRoute),
+        barrierDismissible: false,
+        builder: (_) {
+          AppLog.instance.trace(
+            'lib/app.dart::_MyAppState._showNext.closure#1',
+          );
+          return AnnouncementDialog(
+            title: item.title,
+            markdown: item.markdown,
+            minReadSeconds: item.minReadSeconds,
+            index: index,
+            total: total,
+          );
+        },
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed == true && !widget.runtime.closing) {
+      await _announcements.acknowledge(item);
+    }
+    _next = index;
+    if (confirmed != true || index == total) _pending = const [];
+    _reading = false;
+    // The popup observer notifies again once the exit animation has finished.
+    if (mounted) unawaited(_showNext());
   }
 
   void _updateTray() {
@@ -624,6 +716,9 @@ class _MyAppState extends State<MyApp> with WindowListener {
       widget.runtime.removeListener(_updateTray);
       _tray.dispose();
     }
+    _lifecycle.dispose();
+    _announcements.dispose();
+    _updates.dispose();
     _appearance.dispose();
     _shellIndex.dispose();
     _playerRoutes.dispose();
@@ -649,8 +744,8 @@ class _MyAppState extends State<MyApp> with WindowListener {
         excluding: blocked,
         child: ExcludeSemantics(
           excluding: blocked,
-          child: AbsorbPointer(
-            absorbing: blocked,
+          child: IgnorePointer(
+            ignoring: blocked,
             child: PlayerPanel(
               key: _playerReturnTarget,
               runtime: widget.runtime,
@@ -707,8 +802,8 @@ class _MyAppState extends State<MyApp> with WindowListener {
                     excluding: blocked,
                     child: ExcludeSemantics(
                       excluding: blocked,
-                      child: AbsorbPointer(
-                        absorbing: blocked,
+                      child: IgnorePointer(
+                        ignoring: blocked,
                         child: ValueListenableBuilder<int>(
                           valueListenable: _shellIndex,
                           builder: (context, index, _) {
@@ -814,18 +909,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
                         );
                         return LogUploadPromptHost(
                           navigatorKey: _navigator,
-                          canShow: () {
-                            AppLog.instance.trace(
-                              "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#2.closure#1",
-                            );
-                            return !_promptRoutes.hasPopup &&
-                                !widget.runtime.closing &&
-                                !widget.runtime.restoringBackup &&
-                                !widget.runtime.restoreNeedsReload &&
-                                _closeWork == null &&
-                                !_exitPending &&
-                                _closeDialog == null;
-                          },
+                          canShow: _canShowPrompt,
                           child: _buildPlayerLayout(context, child!),
                         );
                       },
@@ -847,6 +931,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
             child: ShellPage(
               appearance: _appearance,
               runtime: widget.runtime,
+              updates: _updates,
               navigationIndex: _shellIndex,
               externalBottomNavigation:
                   defaultTargetPlatform == TargetPlatform.android,
