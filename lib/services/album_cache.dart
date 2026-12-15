@@ -57,6 +57,13 @@ class AlbumCache extends ChangeNotifier {
     return _albums[xmlyIdentifier(albumId)];
   }
 
+  Iterable<CachedAlbum> get albums {
+    AppLog.instance.trace(
+      'lib/services/album_cache.dart::AlbumCache.albums.get',
+    );
+    return _albums.values;
+  }
+
   Future<void> _track(Future<void> future) {
     AppLog.instance.trace("lib/services/album_cache.dart::AlbumCache._track");
 

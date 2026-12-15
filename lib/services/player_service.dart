@@ -3603,12 +3603,15 @@ class PlayerService {
     final actualPosition = _observedPosition;
     final identity = playbackIdentity;
     final observedAt = _observedAt;
+    final observedDuration = duration;
+    final completed = _completedTrackId == track.id;
     final previous = _localProgress(track);
     if (actualPosition.isFinite &&
         actualPosition >= 0 &&
         actualPosition <= 2147483647 &&
         (previous?.position != actualPosition ||
-            previous?.updatedAt != observedAt)) {
+            previous?.updatedAt != observedAt ||
+            (terminal && completed))) {
       await storage.transaction((state) {
         AppLog.instance.trace(
           "lib/services/player_service.dart::PlayerService._saveProgress.closure#1",
@@ -3626,9 +3629,15 @@ class PlayerService {
             : <String, dynamic>{};
         // Keep recent positions bounded; replacing an entry moves it to the end.
         progress.remove(track.id);
+        final metadata = track.toJson()
+          ..remove('raw')
+          ..remove('intro');
+        if (observedDuration > 0) metadata['duration'] = observedDuration;
         progress[track.id] = {
           'position': actualPosition,
           'updatedAt': observedAt,
+          'track': metadata,
+          'completed': completed,
         };
         while (progress.length > 5000) {
           progress.remove(progress.keys.first);
