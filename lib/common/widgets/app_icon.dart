@@ -258,7 +258,8 @@ class _VectorIconState extends State<_VectorIcon>
     AppLog.instance.trace(
       'lib/common/widgets/app_icon.dart::_VectorIconState._pointerEnd',
     );
-    _pointers.remove(event.pointer);
+    // Flutter retains the original hit-test path until pointer up or cancel.
+    if (!mounted || !_pointers.remove(event.pointer)) return;
     if (_pointers.isEmpty && !_reduceMotion) {
       _press.animateBack(0, curve: Curves.easeOutCubic);
     }
