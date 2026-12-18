@@ -101,6 +101,10 @@ class HttpLogAttempt {
     if (_failed || _cancelled) return Future<void>.value();
     _failed = true;
     if (status != null) succeeded();
+    final data = _responseData(captureBinary: true);
+    final exchange = reportFailure && !AppLog.instance.isLocalOnly
+        ? _rawExchange(data)
+        : null;
     _operation?.failedAttempt(
       _attempt!,
       error,
@@ -108,6 +112,7 @@ class HttpLogAttempt {
       promptUser: promptUser,
       status: status,
       apiCode: apiCode,
+      exchange: exchange,
     );
     final localOnly =
         !reportFailure ||
@@ -118,7 +123,8 @@ class HttpLogAttempt {
       'network',
       'HTTP request failed',
       requestId: requestId,
-      data: _responseData(captureBinary: true),
+      data: data,
+      httpExchanges: exchange == null ? const [] : [exchange],
       error: error,
       stackTrace: stackTrace,
       networkError: true,
@@ -126,6 +132,28 @@ class HttpLogAttempt {
       localOnly: localOnly,
     );
     return AppLog.instance.flush();
+  }
+
+  String _rawExchange(Map<String, Object?> data) {
+    AppLog.instance.trace(
+      'lib/services/http_log_attempt.dart::HttpLogAttempt._rawExchange',
+    );
+    final metadata = Map<String, Object?>.from(data)
+      ..remove('requestBody')
+      ..remove('responseBody')
+      ..remove('responseBodyBase64');
+    final binary = data['responseBodyBase64'] as String?;
+    return jsonEncode({
+      ...AppLog.redact(metadata) as Map,
+      'requestId': requestId,
+      'requestBody': AppLog.redactRaw(data['requestBody'] as String),
+      if (data['responseBody'] case final String body)
+        'responseBody': AppLog.redactRaw(body),
+      if (binary != null)
+        'responseBodyBase64': base64Encode(
+          latin1.encode(AppLog.redactRaw(latin1.decode(base64Decode(binary)))),
+        ),
+    });
   }
 
   String _failureKind(Object error) {

@@ -624,7 +624,7 @@ class PlayerService {
     if (failure is XmlyException) {
       switch (failure.code) {
         case 'paid_content':
-          return '付费内容，不可播放';
+          return '付费内容，不可播放。若要反馈请提交在官方极速版中正常播放的截图';
         case 'file_missing':
           return '音频文件已丢失，请重新下载';
         case 'usage_uncertain':
@@ -2593,7 +2593,7 @@ class PlayerService {
         if (task.needsConfirmation && task.errorCode == 'paid_content') {
           throw const XmlyException(
             'paid_content',
-            '付费内容，不可播放',
+            '付费内容，不可播放。若要反馈请提交在官方极速版中正常播放的截图',
             definitive: true,
           );
         }
@@ -2621,7 +2621,7 @@ class PlayerService {
             latest.errorCode == 'paid_content') {
           throw const XmlyException(
             'paid_content',
-            '付费内容，不可播放',
+            '付费内容，不可播放。若要反馈请提交在官方极速版中正常播放的截图',
             definitive: true,
           );
         }

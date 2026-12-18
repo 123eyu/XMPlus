@@ -450,20 +450,26 @@ class ShellNavigationBar extends StatelessWidget {
             ),
           );
         }
-        return NavigationBar(
-          maintainBottomViewPadding: true,
-          onDestinationSelected: onSelected,
-          selectedIndex: selectedIndex,
-          destinations: _destinations.map((destination) {
-            AppLog.instance.trace(
-              'lib/pages/shell_page.dart::ShellNavigationBar.build.closure#1.closure#2',
-            );
-            return NavigationDestination(
-              label: destination.label,
-              icon: AppIcon(destination.icon),
-              selectedIcon: AppIcon(destination.selected),
-            );
-          }).toList(),
+        // This bar also lives outside Scaffold, which normally removes top
+        // system padding from its bottomNavigationBar slot.
+        return MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: NavigationBar(
+            maintainBottomViewPadding: true,
+            onDestinationSelected: onSelected,
+            selectedIndex: selectedIndex,
+            destinations: _destinations.map((destination) {
+              AppLog.instance.trace(
+                'lib/pages/shell_page.dart::ShellNavigationBar.build.closure#1.closure#2',
+              );
+              return NavigationDestination(
+                label: destination.label,
+                icon: AppIcon(destination.icon),
+                selectedIcon: AppIcon(destination.selected),
+              );
+            }).toList(),
+          ),
         );
       },
     );
